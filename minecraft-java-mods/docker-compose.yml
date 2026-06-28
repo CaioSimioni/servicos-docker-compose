@@ -1,0 +1,93 @@
+# /opt/docker/minecraft/docker-compose.yml
+# =========================================================                                                      
+# ██▄  ▄██ ▄▄ ▄▄  ▄▄ ▄▄▄▄▄  ▄▄▄▄ ▄▄▄▄   ▄▄▄  ▄▄▄▄▄ ▄▄▄▄▄▄ 
+# ██ ▀▀ ██ ██ ███▄██ ██▄▄  ██▀▀▀ ██▄█▄ ██▀██ ██▄▄    ██   
+# ██    ██ ██ ██ ▀██ ██▄▄▄ ▀████ ██ ██ ██▀██ ██      ██   
+# =========================================================
+# Autor: CaioSimioni
+# Data: 28/06/2025
+# =========================================================
+# Descrição:
+#     Servidor Minecraft Java Edition com suporte a mods
+#     Os mods devem estar baixados em ./data/mods/
+#     antes de subir o container
+# =========================================================
+# Pré-requisitos:
+#
+#   1. Ter os mods já baixados na pasta correta:
+#      ./data/mods/
+#
+#   2. Criar os diretórios de dados
+#      mkdir -p ./data
+#
+#   3. Aceitar o EULA da Mojang antes de subir:
+#      https://www.minecraft.net/en-us/eula
+#
+#   4. Porta 25565 liberada no firewall do host:
+#      sudo ufw allow 25565/tcp
+#
+# =========================================================
+
+# ---------------------------------------------------------
+# SERVIÇOS
+# ---------------------------------------------------------
+services:
+
+  # -------------------------------------------------------
+  # Minecraft Java - Servidor com Mods
+  # -------------------------------------------------------
+  minecraft:
+
+    # Imagem e Container
+    # https://hub.docker.com/r/itzg/minecraft-server
+    image: itzg/minecraft-server:2026.6.1-java21
+    container_name: minecraft
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Stdin e TTY necessários para o console interativo do servidor
+    stdin_open: true
+    tty: true
+
+    # Portas
+    ports:
+      - "${MC_PORT:-25565}:25565"
+
+    # Volumes
+    volumes:
+      - ./data:/data
+
+    # Variavéis de Ambiente
+    environment:
+      TZ: ${MC_TZ}
+      # Aceite dos termos da Mojang - obrigatório
+      EULA: "TRUE"
+      # Tipo de servidor com mods (Forge, Fabric, NeoForge, etc.)
+      # Opções: FORGE | FABRIC | NEOFORGE | QUILT
+      TYPE: ${MC_TYPE:-FABRIC}
+      # Versão do Minecraft
+      VERSION: ${MC_VERSION:-1.21.1}
+      # Memória alocada para a JVM
+      MEMORY: ${MC_MEMORY:-4G}
+      # Modo de jogo padrão
+      # survival | creative | adventure | spectator
+      MODE: ${MC_MODE:-survival}
+      # Dificuldade
+      # peaceful | easy | normal | hard
+      DIFFICULTY: ${MC_DIFFICULTY:-normal}
+      # Número máximo de jogadores
+      MAX_PLAYERS: ${MC_MAX_PLAYERS:-10}
+      # Mensagem de MOTD exibida na lista de servidores
+      MOTD: ${MC_MOTD:-"§aServidor com Mods §r| §bBem-vindo!"}
+      # Permite que jogadores sem conta premium joguem (modo offline)
+      ONLINE_MODE: ${MC_ONLINE_MODE:-TRUE}
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "mc-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 3m

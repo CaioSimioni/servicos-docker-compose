@@ -1,0 +1,74 @@
+# /opt/docker/npm/docker-compose.yml
+# =========================================================                                                                                                           
+# ███  ██  ▄▄▄▄ ▄▄ ▄▄  ▄▄ ▄▄ ▄▄ █████▄ ▄▄▄▄   ▄▄▄  ▄▄ ▄▄ ▄▄ ▄▄ ██▄  ▄██  ▄▄▄  ▄▄  ▄▄  ▄▄▄   ▄▄▄▄ ▄▄▄▄▄ ▄▄▄▄  
+# ██ ▀▄██ ██ ▄▄ ██ ███▄██ ▀█▄█▀ ██▄▄█▀ ██▄█▄ ██▀██ ▀█▄█▀ ▀███▀ ██ ▀▀ ██ ██▀██ ███▄██ ██▀██ ██ ▄▄ ██▄▄  ██▄█▄ 
+# ██   ██ ▀███▀ ██ ██ ▀██ ██ ██ ██     ██ ██ ▀███▀ ██ ██   █   ██    ██ ██▀██ ██ ▀██ ██▀██ ▀███▀ ██▄▄▄ ██ ██                                                                                                            
+# =========================================================
+# Autor: CaioSimioni
+# Data: 28/11/2025
+# =========================================================
+# Descrição:
+#     Docker container for managing Nginx proxy hosts with
+#     a simple, powerful interface 
+# =========================================================
+
+# ---------------------------------------------------------
+# SERVIÇOS
+# ---------------------------------------------------------
+services:
+
+  # -------------------------------------------------------
+  # Nginx Proxy Manager
+  # -------------------------------------------------------
+  npm:
+    
+    # Imagem e Container
+    # https://hub.docker.com/r/jc21/nginx-proxy-manager
+    image: jc21/nginx-proxy-manager:2.15.1
+    container_name: npm
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Redes
+    networks:
+      - proxy
+
+    # Cria o hostname host.docker.internal dentro do container, apontando para a máquina host (host gateway)
+    # serve para acessar serviços que estão fora do Docker, ou seja, rodando na máquina host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    # Portas
+    ports:
+      - "80:80"
+      - "443:443"
+      - "${NPM_ADMIN_UI_PORT}:81"
+
+    # Volumes
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${NPM_TZ}
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:81/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+# ---------------------------------------------------------
+# REDES
+# ---------------------------------------------------------
+networks:
+
+  # Rede utilizada pelos outros containers para proxy-reverso  
+  proxy:
+    driver: bridge
+    name: proxy

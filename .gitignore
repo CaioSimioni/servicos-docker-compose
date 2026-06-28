@@ -1,0 +1,69 @@
+# =========================================================
+# .gitignore — servicos-docker-compose
+# =========================================================
+
+# -------------------------------------------------------
+# Variáveis de ambiente (nunca versionar segredos!)
+# -------------------------------------------------------
+.env
+*.env
+!env.example
+!*.env.example
+
+# -------------------------------------------------------
+# Dados persistidos pelos containers (volumes)
+# -------------------------------------------------------
+data/
+config/
+logs/
+
+# -------------------------------------------------------
+# Minecraft
+# -------------------------------------------------------
+# Mundo e dados do servidor
+minecraft-java-mods/data/
+
+# -------------------------------------------------------
+# Sistemas operacionais
+# -------------------------------------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# -------------------------------------------------------
+# Editores
+# -------------------------------------------------------
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# JetBrains (IntelliJ, WebStorm, etc.)
+.idea/
+*.iml
+
+# Vim / Neovim
+*.swp
+*.swo
+[._]*.s[a-v][a-z]
+[._]*.sw[a-p]
+
+# -------------------------------------------------------
+# Outros
+# -------------------------------------------------------
+
+# Backups gerados por editores
+*.bak
+*.tmp
+*.orig

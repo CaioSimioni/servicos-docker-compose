@@ -1,0 +1,124 @@
+# /opt/docker/mysql/docker-compose.yml
+# =========================================================                                              
+# ████▄   ▄▄▄ ▄▄▄▄▄▄ ▄▄▄  ▄▄▄▄   ▄▄▄   ▄▄▄▄ ▄▄▄▄▄ 
+# ██  ██ ██▀██  ██  ██▀██ ██▄██ ██▀██ ███▄▄ ██▄▄  
+# ████▀  ██▀██  ██  ██▀██ ██▄█▀ ██▀██ ▄▄██▀ ██▄▄▄ 
+# =========================================================
+# Autor: CaioSimioni
+# Data: 28/06/2025
+# =========================================================
+# Descrição:
+#     Stack de banco de dados MySQL com interface web de
+#     administração via PHPMyAdmin
+# =========================================================
+
+# ---------------------------------------------------------
+# SERVIÇOS
+# ---------------------------------------------------------
+services:
+
+  # -------------------------------------------------------
+  # MySQL
+  # -------------------------------------------------------
+  mysql:
+
+    # Imagem e Container
+    # https://hub.docker.com/_/mysql
+    image: mysql:8.4.5
+    container_name: mysql
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Redes
+    networks:
+      - mysql
+
+    # Portas
+    # Remova ou comente caso não queira expor o MySQL fora do Docker
+    ports:
+      - "${MYSQL_PORT}:3306"
+
+    # Volumes
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${MYSQL_TZ}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+  # -------------------------------------------------------
+  # PHPMyAdmin
+  # -------------------------------------------------------
+  phpmyadmin:
+
+    # Imagem e Container
+    # https://hub.docker.com/_/phpmyadmin
+    image: phpmyadmin:5.2.2
+    container_name: phpmyadmin
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Depende do MySQL estar saudável antes de iniciar
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+    # Redes
+    networks:
+      - proxy
+      - mysql
+
+    # Portas
+    ports:
+      - "${PMA_PORT}:80"
+
+    # Volumes
+    volumes:
+      - ./data/phpmyadmin/config.user.inc.php:/etc/phpmyadmin/config.user.inc.php
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${MYSQL_TZ}
+      - PMA_HOST=mysql
+      - PMA_PORT=3306
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - UPLOAD_LIMIT=${PMA_UPLOAD_LIMIT}
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+# ---------------------------------------------------------
+# REDES
+# ---------------------------------------------------------
+networks:
+
+  # Rede compartilhada com o Nginx Proxy Manager para proxy-reverso
+  proxy:
+    external: true
+    name: proxy
+
+  # Rede interna de comunicação entre MySQL e PHPMyAdmin
+  mysql:
+    driver: bridge
+    name: mysql

@@ -1,0 +1,67 @@
+# /opt/docker/portainer/docker-compose.yml
+# =========================================================                                                     
+# █████▄  ▄▄▄  ▄▄▄▄  ▄▄▄▄▄▄ ▄▄▄  ▄▄ ▄▄  ▄▄ ▄▄▄▄▄ ▄▄▄▄  
+# ██▄▄█▀ ██▀██ ██▄█▄   ██  ██▀██ ██ ███▄██ ██▄▄  ██▄█▄ 
+# ██     ▀███▀ ██ ██   ██  ██▀██ ██ ██ ▀██ ██▄▄▄ ██ ██                                                      
+# =========================================================
+# Autor: CaioSimioni
+# Data: 28/06/2025
+# =========================================================
+# Descrição:
+#     Docker container for managing Docker environments with
+#     a powerful web-based GUI interface
+# =========================================================
+
+# ---------------------------------------------------------
+# SERVIÇOS
+# ---------------------------------------------------------
+services:
+
+  # -------------------------------------------------------
+  # Portainer
+  # -------------------------------------------------------
+  portainer:
+
+    # Imagem e Container
+    # https://hub.docker.com/r/portainer/portainer-ce
+    image: portainer/portainer-ce:2.27.3
+    container_name: portainer
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Redes
+    networks:
+      - proxy
+
+    # Portas
+    ports:
+      - "${PORTAINER_UI_PORT}:9000"
+      - "${PORTAINER_EDGE_PORT}:8000"
+
+    # Volumes
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${PORTAINER_TZ}
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+# ---------------------------------------------------------
+# REDES
+# ---------------------------------------------------------
+networks:
+  # Rede compartilhada com o Nginx Proxy Manager para proxy-reverso
+  proxy:
+    external: true
+    name: proxy

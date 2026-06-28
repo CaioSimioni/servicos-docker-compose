@@ -1,0 +1,115 @@
+# /opt/docker/files-server/docker-compose.yml
+# =========================================================                                                                   
+# ██████ ▄▄ ▄▄    ▄▄▄▄▄  ▄▄▄▄   ▄█████ ▄▄▄▄▄ ▄▄▄▄  ▄▄ ▄▄ ▄▄▄▄▄ ▄▄▄▄  
+# ██▄▄   ██ ██    ██▄▄  ███▄▄   ▀▀▀▄▄▄ ██▄▄  ██▄█▄ ██▄██ ██▄▄  ██▄█▄ 
+# ██     ██ ██▄▄▄ ██▄▄▄ ▄▄██▀   █████▀ ██▄▄▄ ██ ██  ▀█▀  ██▄▄▄ ██ ██                                                                   
+# =========================================================
+# Autor: CaioSimioni
+# Data: 28/06/2025
+# =========================================================
+# Descrição:
+#     Servidor de arquivos com interface web via FileBrowser
+#     e compartilhamento de rede local via Samba
+# =========================================================
+# Pré-requisitos:
+#
+#   Configuração das pastas:
+#
+#     1. Criar os diretórios
+#     mkdir -p ./data/Arquivos
+#     mkdir -p ./config
+#
+#     2. Corrigir as permissões do diretório
+#     sudo chown -R 1000:1000 ./data
+#     sudo chown -R 1000:1000 ./config
+#
+#     3. Dar permissões corretas
+#     sudo chmod -R 755 ./data
+#     sudo chmod -R 755 ./config
+#
+# =========================================================
+
+# ---------------------------------------------------------
+# SERVIÇOS
+# ---------------------------------------------------------
+services:
+
+  # -------------------------------------------------------
+  # FileBrowser
+  # -------------------------------------------------------
+  file-browser:
+
+    # Imagem e Container
+    # https://hub.docker.com/r/filebrowser/filebrowser/
+    image: filebrowser/filebrowser:v2.63.1
+    container_name: file-browser
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Redes
+    networks:
+      - proxy
+
+    # Portas (descomente se não estiver usando proxy reverso)
+    # ports:
+    #   - "${FILEBROWSER_PORT}:80"
+
+    # Volumes
+    volumes:
+      - ./data:/srv
+      - ./config/filebrowser.db:/database/filebrowser.db
+      - ./config/settings.json:/config/settings.json
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${FILEBROWSER_TZ}
+      - PUID=1000
+      - PGID=1000
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # -------------------------------------------------------
+  # Samba
+  # -------------------------------------------------------
+  samba:
+
+    # Imagem e Container
+    # https://hub.docker.com/r/dockurr/samba
+    image: dockurr/samba:4.20
+    container_name: samba
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # O Samba precisa anunciar seus serviços na rede local
+    network_mode: host
+
+    # Volumes
+    volumes:
+      - ./data/Arquivos:/storage/Arquivos
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${FILEBROWSER_TZ}
+      - NAME=${SAMBA_NAME}
+      - USER=${SAMBA_USER}
+      - PASS=${SAMBA_PASS}
+
+# ---------------------------------------------------------
+# REDES
+# ---------------------------------------------------------
+networks:
+
+  # Rede compartilhada com o Nginx Proxy Manager para proxy-reverso
+  proxy:
+    external: true
+    name: proxy

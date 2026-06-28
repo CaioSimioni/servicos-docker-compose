@@ -1,0 +1,127 @@
+# /opt/docker/pihole/docker-compose.yml
+# =========================================================                                
+# █████▄ ▄▄ ▄▄ ▄▄  ▄▄▄  ▄▄    ▄▄▄▄▄ 
+# ██▄▄█▀ ██ ██▄██ ██▀██ ██    ██▄▄  
+# ██     ██ ██ ██ ▀███▀ ██▄▄▄ ██▄▄▄ 
+# =========================================================
+# Autor: CaioSimioni
+# Data: 28/06/2025
+# =========================================================
+# Descrição:
+#     Pi-hole DNS Server para rede do Homelab
+#     Bloqueio de anúncios e gerenciamento de DNS local
+#     IP fixo: 10.0.0.100 usando IPvlan
+# =========================================================
+# Pré-requisitos:
+#
+#   1. Configuração das pastas:
+#      mkdir -p ./config/etc-pihole
+#      mkdir -p ./config/etc-dnsmasq.d
+#
+#   2. Corrigir as permissões do diretório
+#      sudo chown -R 1000:1000 ./config
+#
+#   3. Dar permissões corretas
+#      sudo chmod -R 755 ./config
+#
+#   4. Interface de rede: eno1 (10.0.0.10/24)
+#
+#   5. Gateway da rede: 10.0.0.1
+#
+#   6. Kernel 4.2+ (verificar: uname -r)
+#
+#   7. Para que os outros containers usem o Pi-hole como DNS,
+#      adicione o bloco abaixo em cada docker-compose.yml:
+#
+#      services:
+#        seu-servico:
+#          dns:
+#            - 10.0.0.100
+#            - 1.1.1.1   # fallback caso o Pi-hole esteja indisponível
+#
+# =========================================================
+
+# ---------------------------------------------------------
+# SERVIÇOS
+# ---------------------------------------------------------
+services:
+
+  # -------------------------------------------------------
+  # Pi-hole DNS Server
+  # -------------------------------------------------------
+  pihole:
+
+    # Imagem e Container
+    # https://hub.docker.com/r/pihole/pihole
+    image: pihole/pihole:2026.06.0
+    container_name: pihole-dns
+
+    # Hostname
+    hostname: "dns.simioni.dev.br"
+
+    # Restart Automático
+    # no | no-failure[:max-retries] | always | unless-stopped
+    restart: "unless-stopped"
+
+    # Capabilities necessárias para gerenciamento de DNS e DHCP
+    cap_add:
+      - NET_ADMIN
+
+    # Redes
+    networks:
+      homelab:
+        ipv4_address: 10.0.0.100
+      proxy:
+
+    # Portas (mapeadas para o IP do host na rede local)
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "${PIHOLE_WEB_PORT:-8080}:80/tcp"
+
+    # Volumes
+    volumes:
+      - ./config/etc-pihole:/etc/pihole
+      - ./config/etc-dnsmasq.d:/etc/dnsmasq.d
+
+    # Variavéis de Ambiente
+    environment:
+      - TZ=${PIHOLE_TZ}
+      - WEBPASSWORD=${PIHOLE_PASSWORD}
+      - SERVERIP=10.0.0.100
+      - DNS1=${PIHOLE_DNS1:-1.1.1.1}
+      - DNS2=${PIHOLE_DNS2:-8.8.8.8}
+      - DNSMASQ_LISTENING=all
+      - VIRTUAL_HOST=${PIHOLE_VIRTUAL_HOST:-pihole.homelab.local}
+      - WEBTHEME=${PIHOLE_THEME:-default-dark}
+
+    # Check de saúde
+    healthcheck:
+      test: ["CMD", "dig", "+short", "+tries=1", "+time=2", "@127.0.0.1", "cloudflare.com"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+# ---------------------------------------------------------
+# REDES
+# ---------------------------------------------------------
+networks:
+
+  # Rede compartilhada com o Nginx Proxy Manager para proxy-reverso
+  proxy:
+    external: true
+    name: proxy
+
+  # Rede IPvlan com IP fixo para exposição do DNS na rede local
+  homelab:
+    driver: ipvlan
+    driver_opts:
+      parent: ${NETWORK_INTERFACE:-eno1}
+      ipvlan_mode: l2
+    name: pihole-ipvlan
+    ipam:
+      config:
+        - subnet: 10.0.0.0/24
+          gateway: 10.0.0.1
+          ip_range: 10.0.0.100/32
